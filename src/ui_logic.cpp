@@ -115,6 +115,17 @@ CommandTarget command_target(const Job &job, const Snapshot &s)
   return target;
 }
 
+int command_stale(const Job &job, const Snapshot &now, const CommandTarget &expected, uint32_t waitedMs)
+{
+  if (waitedMs >= COMMAND_MAX_WAIT_MS) return ERR_STALE_LATE;
+  // A read that failed says nothing about whether the thing changed: say so, not "changed".
+  if (!now.reachable || now.httpCode != 200) return ERR_STALE_UNREAD;
+  bool slot = job.cmd == Command::AssignSpool || job.cmd == Command::UnassignSpool;
+  if ((slot && !now.assignedKnown) || (job.cmd == Command::PerformTask && !now.tasksKnown)) return ERR_STALE_UNREAD;
+  const CommandTarget current = command_target(job, now);
+  return current.printer && current == expected ? 0 : ERR_STALE;
+}
+
 void pick_face(View v, const Snapshot &s, Face &f)
 {
   f = Face();

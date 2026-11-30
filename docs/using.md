@@ -23,8 +23,10 @@ own controls to set temperatures, change print speed or operate its light.
 ![Paused print with a printer error](screenshots/paused-error.png){ .screenshot }
 
 The panel sends one action at a time. It checks that the job, slot or task still matches what you
-selected, then reads status again after the request. If the screen says **Status changed**, check
-the new state before retrying. A red message identifies a failed request and stays visible for six
+selected, then reads status again after the request. If the screen says **Status changed** or
+**Slot changed**, check the new state before retrying. **Couldn't recheck Bambuddy** means that
+check could not be read, and **Waited too long** that the action waited 20 seconds behind others;
+neither was sent, so retry. A red message identifies a failed request and stays visible for six
 seconds or until tapped.
 
 ## Print outcomes and the queue

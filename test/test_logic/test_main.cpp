@@ -1491,6 +1491,55 @@ static void test_spool_requests()
   TEST_ASSERT_EQUAL_STRING("Spool removed", out);
 }
 
+// A spool command checked again just before it goes out says why it didn't: changed, not read
+// again, or queued too long. Each in words that fit the notice.
+static void test_spool_command_says_why_it_was_not_sent()
+{
+  Snapshot s = idle_printer();
+  s.slotCount = 1;
+  s.slots[0].tray = 1;
+  s.slots[0].rgb = 0xFF0000;
+  s.assignedKnown = true;
+  Job assign = {Command::AssignSpool, 40, slot_code(0, 1)};
+  const CommandTarget shown = command_target(assign, s);
+  TEST_ASSERT_EQUAL_INT(1, shown.printer);
+  TEST_ASSERT_EQUAL_INT(0, command_stale(assign, s, shown, 1500));
+  TEST_ASSERT_EQUAL_INT(ERR_STALE_LATE, command_stale(assign, s, shown, COMMAND_MAX_WAIT_MS));
+
+  Snapshot unread = s;
+  unread.assignedKnown = false; // the assignments didn't come back this time
+  TEST_ASSERT_EQUAL_INT(ERR_STALE_UNREAD, command_stale(assign, unread, shown, 1500));
+  unread = s;
+  unread.httpCode = -11;
+  TEST_ASSERT_EQUAL_INT(ERR_STALE_UNREAD, command_stale(assign, unread, shown, 1500));
+
+  Snapshot changed = s;
+  changed.slots[0].rgb = 0x00FF00; // another filament went in
+  TEST_ASSERT_EQUAL_INT(ERR_STALE, command_stale(assign, changed, shown, 1500));
+  changed = s;
+  changed.assignedCount = 1; // someone put this very spool there meanwhile
+  changed.assigned[0].tray = 1;
+  changed.assigned[0].spoolId = 40;
+  TEST_ASSERT_EQUAL_INT(ERR_STALE, command_stale(assign, changed, shown, 1500));
+
+  char out[40];
+  const struct {
+    Job job;
+    int code;
+    const char *text;
+  } cases[] = {
+      {assign, ERR_STALE, "Slot changed. Check and retry."},
+      {{Command::Pause, 0, 0}, ERR_STALE, "Status changed. Check and retry."},
+      {assign, ERR_STALE_UNREAD, "Couldn't recheck Bambuddy. Retry."},
+      {assign, ERR_STALE_LATE, "Waited too long. Try again."},
+  };
+  for (const auto &c : cases) {
+    TEST_ASSERT_FALSE(command_result(c.job, c.code, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_STRING(c.text, out);
+    TEST_ASSERT_TRUE(strlen(out) < sizeof(Snapshot().toast));
+  }
+}
+
 // The spool list is read when asked for, once; assignments once a minute and after a change,
 // and only for a printer with slots.
 static void test_poll_round_reads_filament_when_it_should()
@@ -1900,6 +1949,7 @@ int main()
   RUN_TEST(test_requests_match_bambuddy_api);
   RUN_TEST(test_requests_need_an_id);
   RUN_TEST(test_command_results_are_plain);
+  RUN_TEST(test_spool_command_says_why_it_was_not_sent);
   RUN_TEST(test_refused_command_names_the_permission);
   RUN_TEST(test_offline_text_names_the_cause);
   RUN_TEST(test_urls_are_cleaned_up);

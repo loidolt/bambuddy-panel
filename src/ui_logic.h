@@ -41,6 +41,12 @@ bool next_starts_by_itself(const Snapshot &s);
 // An empty target means the last reads do not authorize this action.
 CommandTarget command_target(const Job &job, const Snapshot &s);
 
+// Whether a command may still go out, with `now` read again just before sending it: 0 when
+// it may, else why not (ERR_STALE, ERR_STALE_UNREAD or ERR_STALE_LATE). `expected` is the
+// target the screen showed; `waitedMs` how long the command has been queued.
+static const uint32_t COMMAND_MAX_WAIT_MS = 20000;
+int command_stale(const Job &job, const Snapshot &now, const CommandTarget &expected, uint32_t waitedMs);
+
 // Colours by what they mean; ui.cpp has the values.
 enum class Tone : uint8_t { Plain, Dim, Go, Neutral, Caution, Danger, Quiet };
 
