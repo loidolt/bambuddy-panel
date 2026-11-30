@@ -619,8 +619,8 @@ static int run_shots(const std::string &dir)
     tap(disp, button("Back"));
   }
 
-  // Filament: the slots, the spool list for one (as it is read, then read), another material,
-  // a spool held and assigned, and the slot's own spool taken out.
+  // Filament: the slots, the spool list for one (as it is read, then read), the materials and
+  // another one chosen, a spool held and assigned, and the slot's own spool taken out.
   cur = scenarios[0].make();
   cur.seq = nextSeq();
   spin(50);
@@ -633,7 +633,9 @@ static int run_shots(const std::string &dir)
   if (!save(dir, "filament-spools")) return 1;
   tap(disp, button(LV_SYMBOL_RIGHT));
   if (!save(dir, "filament-spools-page-2")) return 1;
-  tap(disp, button("PETG"));
+  tap(disp, button("PETG")); // the material shown: opens the grid of materials
+  if (!save(dir, "filament-materials")) return 1;
+  tap(disp, button("ABS"));
   if (!save(dir, "filament-spools-next-material")) return 1;
   answerAfterMs = 1200;
   at = button("Assign");
