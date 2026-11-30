@@ -298,13 +298,15 @@ static void draw_slots(const Snapshot &s)
     }
     lv_obj_remove_flag(row[i], LV_OBJ_FLAG_HIDDEN);
     const Slot &slot = slots[at];
-    // The slot, what the printer says is in it, and what is left on Bambuddy's spool: the short
-    // things on one line, so the spool's name has the other to itself.
+    // The slot, what the printer says is in it, and Bambuddy's spool's number ("#12", as
+    // Bambuddy shows it) and what is left on it: the short things on one line, so the spool's
+    // name has the other to itself.
     const Assignment *a = assignment_of(s, slot);
     format_slot(name, sizeof(name), slot);
     left[0] = 0;
     if (a) format_remaining(left, sizeof(left), a->remainG);
-    snprintf(buf, sizeof(buf), left[0] ? "%s   %s   %s" : "%s   %s", name, slot.empty ? "Empty" : slot.type[0] ? slot.type : "Unknown", left);
+    int n = snprintf(buf, sizeof(buf), "%s  %s", name, slot.empty ? "Empty" : slot.type[0] ? slot.type : "Unknown");
+    if (a) snprintf(buf + n, sizeof(buf) - n, left[0] ? "  #%d  %s" : "  #%d", a->spoolId, left);
     ui_set_text(lblLine1[i], buf);
     set_swatch(i, slot.type[0] != 0, slot.rgb);
     snprintf(buf, sizeof(buf), "%s", a ? a->name : s.assignedKnown ? "No spool assigned" : "");
@@ -367,7 +369,8 @@ static void draw_spools()
       rowSpool[i] = 0;
       set_swatch(i, false, 0);
       ui_set_text(lblLine1[i], pickedName);
-      ui_set_text(lblLine2[i], "in this slot now");
+      snprintf(buf, sizeof(buf), "#%d  in this slot now", pickedSpool);
+      ui_set_text(lblLine2[i], buf);
       bool under_way = ui_pending(Command::UnassignSpool, 0);
       ui_button_set(btnRow[i], under_way ? "Saving..." : "Remove", Kind::Quiet, true, Icon::None, 1);
       ui_button_enable(btnRow[i], ui_can_write());
@@ -382,7 +385,7 @@ static void draw_spools()
     set_swatch(i, true, sp.rgb);
     ui_set_text(lblLine1[i], sp.name);
     format_remaining(left, sizeof(left), sp.remainG);
-    snprintf(buf, sizeof(buf), left[0] ? "%s, %s" : "%s", sp.material, left);
+    snprintf(buf, sizeof(buf), left[0] ? "#%d  %s, %s" : "#%d  %s", sp.id, sp.material, left);
     ui_set_text(lblLine2[i], buf);
     bool here = sp.id == pickedSpool;
     bool under_way = ui_pending(Command::AssignSpool, sp.id);
