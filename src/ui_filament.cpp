@@ -1,6 +1,6 @@
-// The filament screens: the printer's slots with the inventory spool Bambuddy has in each, and
-// a list of the inventory's spools to put one in a slot. Opened by the spool in the status
-// screen's header. Made when opened and taken away when closed, as the maintenance screen is.
+// The filament screens: the printer's slots with the inventory spool Bambuddy has in each, a
+// list of the inventory's spools to put one in a slot, and a grid of the inventory's materials
+// to choose which spools the list shows. Opened by the spool in the status screen's header. Made when opened and taken away when closed, as the maintenance screen is.
 #include "icons.h"
 #include "ui.h"
 #include "ui_internal.h"
@@ -13,16 +13,23 @@
 static const int ROWS = 4;                    // per page
 static const uint32_t IDLE_MS = 60000;        // then back to the status screen by itself
 static const int ROW_GAP = 2, BUTTON_W = 72, SWATCH = 26; // units; a narrow button leaves the name room
-static const int MAX_MATERIALS = 12;
+// The materials: as many rows as ROWS, per page. As far apart across as down: four rows of
+// TARGET under the header leave room for no more than ROW_GAP between them.
+static const int GRID_COLS = 3, GRID_GAP = ROW_GAP;
+static const int GRID = GRID_COLS * ROWS;
+static const int MAX_MATERIALS = 2 * GRID - 1; // with "All types", two pages at most
 
-enum class Mode { Slots, Pick };
+enum class Mode { Slots, Pick, Material };
 
 static lv_obj_t *box, *lblTitle, *lblPage, *lblNote;
+// The rows, or the materials' buttons: only one of them is made at a time, for memory.
+static lv_obj_t *rows, *grid;
 static lv_obj_t *row[ROWS], *swatch[ROWS], *lblLine1[ROWS], *lblLine2[ROWS];
-static UiButton btnOpen, btnBack, btnMaterial, btnPrev, btnNext, btnRow[ROWS];
+static UiButton btnOpen, btnBack, btnMaterial, btnPrev, btnNext, btnRow[ROWS], btnGrid[GRID];
 static bool showing = false;
 static Mode mode = Mode::Slots;
 static int page = 0, pages = 1;
+static int pickPage = 0; // the spool list's page while the materials are shown
 static uint32_t touchedAt = 0;
 
 // What the rows stand for, so a press acts on what the person sees.
@@ -54,7 +61,10 @@ static void open_fire(UiButton &)
 
 static void back_fire(UiButton &)
 {
-  if (mode == Mode::Pick) {
+  if (mode == Mode::Material) {
+    mode = Mode::Pick;
+    page = pickPage; // back to the spool list as it was
+  } else if (mode == Mode::Pick) {
     mode = Mode::Slots; // back to the slots, not all the way out
     page = 0;
   } else {
@@ -69,17 +79,31 @@ static void page_fire(UiButton &b)
   touched();
 }
 
-// The material button steps through "all" and each material there is.
+// The material button opens the grid of "All types" and each material there is, on the page
+// with the one the list shows now.
 static void material_fire(UiButton &)
 {
   char list[MAX_MATERIALS][SPOOL_MATERIAL];
   int n = bambuddy_spool_materials(list, MAX_MATERIALS);
-  int at = -1; // "all"
+  int at = 0; // "All types"
   for (int i = 0; i < n; i++)
-    if (strcasecmp(list[i], material) == 0) at = i;
-  at = at + 1 < n ? at + 1 : -1;
-  snprintf(material, sizeof(material), "%s", at < 0 ? "" : list[at]);
+    if (strcasecmp(list[i], material) == 0) at = i + 1;
+  pickPage = page;
+  mode = Mode::Material;
+  page = at / GRID;
+  touched();
+}
+
+// A material in the grid: the spool list shows that one from its first page.
+static void grid_fire(UiButton &b)
+{
+  char list[MAX_MATERIALS][SPOOL_MATERIAL];
+  int n = bambuddy_spool_materials(list, MAX_MATERIALS);
+  int at = page * GRID + b.tag; // 0 is "All types"
+  if (at > n) return;
+  snprintf(material, sizeof(material), "%s", at == 0 ? "" : list[at - 1]);
   materialChosen = true;
+  mode = Mode::Pick;
   page = 0;
   touched();
 }
@@ -129,7 +153,6 @@ static void build()
   const int W = ui.uw;
   box = ui_box(lv_screen_active());
   for (UiButton *b : {&btnBack, &btnMaterial, &btnPrev, &btnNext}) *b = UiButton();
-  for (UiButton &b : btnRow) b = UiButton();
 
   auto head = [&](UiButton &b, int x, int w, const char *text, void (*fire)(UiButton &), int tag = 0) {
     ui_button_create(b, box, fire, tag);
@@ -146,8 +169,39 @@ static void build()
   lv_obj_set_style_text_align(lblPage, LV_TEXT_ALIGN_CENTER, 0);
   lblTitle = ui_label(box, ui.small, C_TEXT, 82, ROW_GAP + 15, pageX - 90);
 
+  lblNote = lv_label_create(box);
+  lv_obj_set_style_text_font(lblNote, ui.small, 0);
+  lv_obj_set_style_text_color(lblNote, lv_color_hex(C_DIM), 0);
+  lv_obj_set_style_text_align(lblNote, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_set_width(lblNote, px(W - 40));
+  lv_label_set_long_mode(lblNote, LV_LABEL_LONG_WRAP);
+  lv_obj_align(lblNote, LV_ALIGN_CENTER, 0, px(TARGET / 2));
+}
+
+// A layer over the whole box for the rows or the grid, under the note.
+static lv_obj_t *layer()
+{
+  lv_obj_t *o = ui_plain(box);
+  lv_obj_set_size(o, lv_pct(100), lv_pct(100));
+  lv_obj_move_to_index(o, lv_obj_get_index(lblNote));
+  return o;
+}
+
+// Taken away only from filament_draw, never from a button's own event.
+static void drop(lv_obj_t *&o)
+{
+  if (o) lv_obj_delete(o);
+  o = nullptr;
+}
+
+static void make_rows()
+{
+  if (rows) return;
+  const int W = ui.uw;
+  rows = layer();
   for (int i = 0; i < ROWS; i++) {
-    lv_obj_t *r = row[i] = ui_plain(box);
+    btnRow[i] = UiButton();
+    lv_obj_t *r = row[i] = ui_plain(rows);
     lv_obj_set_pos(r, px(8), px(ROW_GAP + (i + 1) * (TARGET + ROW_GAP)));
     lv_obj_set_size(r, px(W - 16), px(TARGET));
     lv_obj_set_style_bg_color(r, lv_color_hex(C_ROW), 0);
@@ -168,13 +222,21 @@ static void build()
     lv_obj_set_size(btnRow[i].btn, px(BUTTON_W), px(TARGET));
     lv_obj_align(btnRow[i].btn, LV_ALIGN_RIGHT_MID, 0, 0);
   }
-  lblNote = lv_label_create(box);
-  lv_obj_set_style_text_font(lblNote, ui.small, 0);
-  lv_obj_set_style_text_color(lblNote, lv_color_hex(C_DIM), 0);
-  lv_obj_set_style_text_align(lblNote, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_set_width(lblNote, px(W - 40));
-  lv_label_set_long_mode(lblNote, LV_LABEL_LONG_WRAP);
-  lv_obj_align(lblNote, LV_ALIGN_CENTER, 0, px(TARGET / 2));
+}
+
+// Three to a row, as many rows as the list has.
+static void make_grid()
+{
+  if (grid) return;
+  grid = layer();
+  const int cellW = (ui.uw - 16 - (GRID_COLS - 1) * GRID_GAP) / GRID_COLS;
+  for (int i = 0; i < GRID; i++) {
+    btnGrid[i] = UiButton();
+    ui_button_create(btnGrid[i], grid, grid_fire, i);
+    lv_obj_set_pos(btnGrid[i].btn, px(8 + (i % GRID_COLS) * (cellW + GRID_GAP)),
+                   px(ROW_GAP + (i / GRID_COLS + 1) * (TARGET + ROW_GAP)));
+    lv_obj_set_size(btnGrid[i].btn, px(cellW), px(TARGET));
+  }
 }
 
 bool filament_showing() { return showing; }
@@ -182,6 +244,7 @@ bool filament_showing() { return showing; }
 void filament_close()
 {
   showing = false;
+  rows = grid = nullptr; // they go with the box
   if (!box) return;
   lv_obj_delete_async(box); // not at once: Back is one of its own buttons
   box = nullptr;
@@ -196,7 +259,7 @@ bool filament_tick()
     filament_close();
     return true;
   }
-  if (mode != Mode::Pick) return false;
+  if (mode == Mode::Slots) return false;
   Spool none;
   int total;
   SpoolState state;
@@ -235,13 +298,15 @@ static void draw_slots(const Snapshot &s)
     }
     lv_obj_remove_flag(row[i], LV_OBJ_FLAG_HIDDEN);
     const Slot &slot = slots[at];
-    // The slot, what the printer says is in it, and what is left on Bambuddy's spool: the short
-    // things on one line, so the spool's name has the other to itself.
+    // The slot, what the printer says is in it, and Bambuddy's spool's number ("#12", as
+    // Bambuddy shows it) and what is left on it: the short things on one line, so the spool's
+    // name has the other to itself.
     const Assignment *a = assignment_of(s, slot);
     format_slot(name, sizeof(name), slot);
     left[0] = 0;
     if (a) format_remaining(left, sizeof(left), a->remainG);
-    snprintf(buf, sizeof(buf), left[0] ? "%s   %s   %s" : "%s   %s", name, slot.empty ? "Empty" : slot.type[0] ? slot.type : "Unknown", left);
+    int n = snprintf(buf, sizeof(buf), "%s  %s", name, slot.empty ? "Empty" : slot.type[0] ? slot.type : "Unknown");
+    if (a) snprintf(buf + n, sizeof(buf) - n, left[0] ? "  #%d  %s" : "  #%d", a->spoolId, left);
     ui_set_text(lblLine1[i], buf);
     set_swatch(i, slot.type[0] != 0, slot.rgb);
     snprintf(buf, sizeof(buf), "%s", a ? a->name : s.assignedKnown ? "No spool assigned" : "");
@@ -251,6 +316,14 @@ static void draw_slots(const Snapshot &s)
     ui_button_enable(btnRow[i], ui_can_write() && s.assignedKnown);
   }
   lv_label_set_text(lblNote, slotCount ? "" : "This printer reports no filament slots.");
+}
+
+// What to say while the spool list isn't there; empty once it is.
+static const char *not_ready_note(SpoolState state)
+{
+  if (state == SpoolState::None || state == SpoolState::Loading) return "Reading the spools from Bambuddy...";
+  if (state == SpoolState::Failed) return "Bambuddy didn't give the spool list. Go back and try again.";
+  return "";
 }
 
 // The inventory's spools of one material, with "take it out" first when the slot has a spool.
@@ -275,10 +348,8 @@ static void draw_spools()
   if (pages < 1) pages = 1;
   if (page >= pages) page = 0;
 
-  const char *note = "";
-  if (state == SpoolState::None || state == SpoolState::Loading) note = "Reading the spools from Bambuddy...";
-  else if (state == SpoolState::Failed) note = "Bambuddy didn't give the spool list. Go back and try again.";
-  else if (total == 0 && !extra) note = material[0] ? "No spools of this material in Bambuddy." : "No spools in Bambuddy's inventory.";
+  const char *note = not_ready_note(state);
+  if (!note[0] && total == 0 && !extra) note = material[0] ? "No spools of this material in Bambuddy." : "No spools in Bambuddy's inventory.";
   lv_label_set_text(lblNote, note);
   bool ready = state == SpoolState::Ready;
 
@@ -298,7 +369,8 @@ static void draw_spools()
       rowSpool[i] = 0;
       set_swatch(i, false, 0);
       ui_set_text(lblLine1[i], pickedName);
-      ui_set_text(lblLine2[i], "in this slot now");
+      snprintf(buf, sizeof(buf), "#%d  in this slot now", pickedSpool);
+      ui_set_text(lblLine2[i], buf);
       bool under_way = ui_pending(Command::UnassignSpool, 0);
       ui_button_set(btnRow[i], under_way ? "Saving..." : "Remove", Kind::Quiet, true, Icon::None, 1);
       ui_button_enable(btnRow[i], ui_can_write());
@@ -313,7 +385,7 @@ static void draw_spools()
     set_swatch(i, true, sp.rgb);
     ui_set_text(lblLine1[i], sp.name);
     format_remaining(left, sizeof(left), sp.remainG);
-    snprintf(buf, sizeof(buf), left[0] ? "%s, %s" : "%s", sp.material, left);
+    snprintf(buf, sizeof(buf), left[0] ? "#%d  %s, %s" : "#%d  %s", sp.id, sp.material, left);
     ui_set_text(lblLine2[i], buf);
     bool here = sp.id == pickedSpool;
     bool under_way = ui_pending(Command::AssignSpool, sp.id);
@@ -324,9 +396,46 @@ static void draw_spools()
   }
 }
 
+// The materials to choose from: "All types", then each material in the inventory. The one the
+// list shows now stands out.
+static void draw_materials()
+{
+  char list[MAX_MATERIALS][SPOOL_MATERIAL];
+  int n = bambuddy_spool_materials(list, MAX_MATERIALS);
+  Spool none;
+  int total;
+  SpoolState state;
+  bambuddy_spools("", 0, &none, 0, total, state);
+  drawnState = state;
+  bool ready = state == SpoolState::Ready;
+  pages = (n + 1 + GRID - 1) / GRID;
+  if (page >= pages) page = 0;
+  lv_label_set_text(lblNote, not_ready_note(state));
+
+  for (int i = 0; i < GRID; i++) {
+    int at = page * GRID + i;
+    if (!ready || at > n) {
+      lv_obj_add_flag(btnGrid[i].btn, LV_OBJ_FLAG_HIDDEN);
+      continue;
+    }
+    lv_obj_remove_flag(btnGrid[i].btn, LV_OBJ_FLAG_HIDDEN);
+    const char *name = at == 0 ? "All types" : list[at - 1];
+    bool current = at == 0 ? !material[0] : strcasecmp(name, material) == 0;
+    ui_button_set(btnGrid[i], name, current ? Kind::Neutral : Kind::Quiet, false, Icon::None, uint64_t(at) + 1);
+  }
+}
+
 static void draw_rows(const Snapshot *s)
 {
   if (!box) return;
+  if (mode == Mode::Material) {
+    drop(rows);
+    make_grid();
+    draw_materials();
+    return;
+  }
+  drop(grid);
+  make_rows();
   if (mode == Mode::Slots && s) draw_slots(*s);
   else if (mode == Mode::Pick) draw_spools();
 }
@@ -341,14 +450,15 @@ void filament_draw(const Snapshot &s)
   }
   if (!ui_busy() || ui_answered()) sentChange = false;
 
-  if (mode == Mode::Pick) {
+  if (mode != Mode::Slots) {
     const Assignment *a = assignment_of(s, picked);
     pickedSpool = a ? a->spoolId : 0;
     snprintf(pickedName, sizeof(pickedName), "%s", a ? a->name : "");
   }
   draw_rows(&s);
 
-  // Header: the slots have a title, the spool list a button that steps through the materials.
+  // Header: the slots and the materials have a title, the spool list a button that opens the
+  // materials.
   char buf[40], name[12];
   bool pick = mode == Mode::Pick;
   // In the spool list Back says which slot the spool is for, and goes back to the slots.
@@ -356,13 +466,13 @@ void filament_draw(const Snapshot &s)
   snprintf(buf, sizeof(buf), LV_SYMBOL_LEFT " %s", pick ? name : "Back");
   ui_button_set(btnBack, buf, Kind::Quiet, false);
   if (pick) {
-    snprintf(buf, sizeof(buf), "%s", material[0] ? material : "All types");
+    snprintf(buf, sizeof(buf), "%s " LV_SYMBOL_DOWN, material[0] ? material : "All types");
     ui_button_set(btnMaterial, buf, Kind::Quiet, false);
     lv_obj_remove_flag(btnMaterial.btn, LV_OBJ_FLAG_HIDDEN);
     lv_label_set_text(lblTitle, "");
   } else {
     lv_obj_add_flag(btnMaterial.btn, LV_OBJ_FLAG_HIDDEN);
-    lv_label_set_text(lblTitle, "Filament");
+    lv_label_set_text(lblTitle, mode == Mode::Material ? "Material" : "Filament");
   }
   snprintf(buf, sizeof(buf), "%d/%d", page + 1, pages);
   lv_label_set_text(lblPage, buf);

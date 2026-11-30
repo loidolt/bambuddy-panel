@@ -45,9 +45,10 @@ printer.
 
 ## Filament and maintenance
 
-Tap the **spool** to see the reported filament in each slot, its assigned inventory spool and the
-remaining weight when known. Tap **Change** or **Assign** beside a slot. The material button cycles
-through filters, including **All types**. Hold **Assign** beside a spool to move its assignment to
+Tap the **spool** to see the reported filament in each slot, its assigned inventory spool with its
+number (**#12**, as Bambuddy shows it) and the remaining weight when known. The spool list shows
+each spool's number too. Tap **Change** or **Assign** beside a slot. Tap the material button to
+choose from a grid of the inventory's materials, or **All types**. Hold **Assign** beside a spool to move its assignment to
 this slot. Hold **Remove** to clear the inventory assignment. Use the printer’s controls to load or
 unload the physical filament. The inventory change can succeed while the printer’s tray
 configuration is still pending.
