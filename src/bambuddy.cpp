@@ -114,14 +114,15 @@ static void process_command(const QueuedCommand &command)
   if (job.cmd == Command::AssignSpool || job.cmd == Command::UnassignSpool) poller.assignedStale = true;
   if (job.cmd == Command::ClearPlate || job.cmd == Command::StartNext) poller.settingsStale = true;
   poll_once(poller, local, fetch, nullptr);
-  const CommandTarget current = command_target(job, local);
-  int code = ERR_STALE;
   Request r;
   CommandReply reply;
-  if (current.printer && current == command.expected && millis() - command.queuedAt < 20000 &&
-      command_request(job, settings.printerId, r)) {
+  int code = command_stale(job, local, command.expected, millis() - command.queuedAt);
+  if (!code && !command_request(job, settings.printerId, r)) code = ERR_STALE;
+  if (!code) {
     code = send_request(job, r, reply);
     Serial.printf("[bambuddy] %s %s -> %d\n", r.method, r.path, code);
+  } else {
+    Serial.printf("[bambuddy] command %d not sent: %d\n", int(job.cmd), code);
   }
   local.toastBad = !command_result(job, code, local.toast, sizeof(local.toast), reply);
   local.answeredRequest = command.request;

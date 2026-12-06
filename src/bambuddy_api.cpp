@@ -109,7 +109,11 @@ bool command_result(const Job &job, int code, char *out, size_t size, const Comm
   }
   else if (code == 400 || code == 409) snprintf(out, size, "The printer isn't ready for that");
   else if (code >= 500) snprintf(out, size, "Bambuddy had an error (%d)", code);
+  else if (code == ERR_STALE && (job.cmd == Command::AssignSpool || job.cmd == Command::UnassignSpool))
+    snprintf(out, size, "Slot changed. Check and retry.");
   else if (code == ERR_STALE) snprintf(out, size, "Status changed. Check and retry.");
+  else if (code == ERR_STALE_UNREAD) snprintf(out, size, "Couldn't recheck Bambuddy. Retry.");
+  else if (code == ERR_STALE_LATE) snprintf(out, size, "Waited too long. Try again.");
   else if (code == ERR_NO_WIFI) snprintf(out, size, "WiFi is down");
   else if (code < 0) snprintf(out, size, "No answer from Bambuddy");
   else snprintf(out, size, "Bambuddy answered %d", code);

@@ -11,7 +11,11 @@ static const int ERR_BAD_JSON = -102; // unreadable or cut-off answer
 static const int ERR_HTTPS = -103;    // the panel speaks plain HTTP only
 static const int ERR_NO_MEMORY = -104; // no room for what Bambuddy sent
 
-static const int ERR_STALE = -105;
+// A command not sent: the state read again just before sending didn't allow it (see
+// command_stale in ui_logic.h).
+static const int ERR_STALE = -105;        // what it was for has changed
+static const int ERR_STALE_UNREAD = -106; // reading it again failed
+static const int ERR_STALE_LATE = -107;   // it waited too long to be sent
 
 struct Request {
   const char *method = "POST";

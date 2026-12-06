@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 - 2026-12-06
 
 - Initial panel firmware for Bambuddy status, printer controls, queue actions, print outcomes, maintenance and inventory.
 - Touchscreen setup, browser-based configuration and board-checked firmware updates.
