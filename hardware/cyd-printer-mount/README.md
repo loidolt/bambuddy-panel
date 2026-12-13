@@ -22,6 +22,7 @@ display up toward you.
 | `cyd-back-shell.stl` | Back shell. It has four standoffs with heat-set inserts, a USB slot in the right end and three screw holes down the middle of the floor for the hinge. |
 | `cyd-hinge.stl` | Hinge: the barrel on a short neck, with a 20 mm flange that screws flat to the case back. It has an insert in each barrel end for the hinge screws and three more in the flange. |
 | `cyd-tilt-base.stl` | Base: an 86.6 × 50.6 mm plate, 2 mm inside the case outline, with two round end caps that hold the barrel. Tape the whole plate to the printer with VHB. |
+| `cyd-tilt-mount.3mf` | All four parts on one 256 mm plate (X1C, H2, H3C), each already lying in its print orientation. Open it in Bambu Studio and slice. |
 | `cyd-tilt-mount.step` | All four parts in the assembled position |
 | `cyd-tilt-mount.sc` | Editable SolidCraft design |
 | `knuckle-v3/`, `slide-in-v2/`, `wedge-v1/` | Earlier versions (v3: same case, two short knuckles instead of the barrel) |
@@ -81,6 +82,8 @@ Screw lengths are chosen so each screw ends inside its insert:
    - Let the tape cure for a day before tilting the case hard.
 
 ## Print
+
+Open `cyd-tilt-mount.3mf` in Bambu Studio. It holds only the parts, no printer or filament settings, so Bambu Studio may ask whether to load it as geometry only: say yes, then pick your printer, filament and the settings below. The STLs are in the same orientation, for printing one part again.
 
 - **Bezel:** print it face down. It needs no supports.
 - **Back shell:** print it floor down. It needs no supports.
