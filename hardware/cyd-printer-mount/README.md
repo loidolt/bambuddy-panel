@@ -34,24 +34,30 @@ inserts. The hinge mounting screws go in once, so they cut their own thread in �
 
 | Qty | Part | Used for |
 |---|---|---|
-| 6 | M3 heat-set inserts, standard size: 5.7 mm long, 4.6 mm OD, for a 4.0 mm hole | 4 in the back-shell standoffs, 1 in each end of the barrel |
+| 6 | M3 heat-set inserts, standard size: 5.7 mm long, 4.6 mm OD, in a 4.2 mm hole | 4 in the back-shell standoffs, 1 in each end of the barrel |
 | 4 | M3×10 socket-head screws (ISO 4762) | bezel and board into the standoff inserts, heads sunk in the bezel |
 | 3 | M3×8 button-head screws (ISO 7380) | from inside the case, through the floor, cutting their own thread in the hinge flange |
 | 2 | M3×10 button-head screws (ISO 7380) | hinge: through the end caps into the barrel inserts |
 
 Screw lengths are chosen so no screw bottoms out:
-- **Case screws:** an M3×10 socket head reaches 5.6 mm into the standoff insert. An M3×12 would
+- **Case screws:** an M3×10 socket head reaches 5 mm into the standoff insert. An M3×12 would
   bottom out in the pocket.
 - **Hinge mounting screws:** an M3×8 cuts 6 mm of thread in the flange's 7 mm deep pilot hole.
   An M3×10 would bottom out.
-- **Hinge screws:** an M3×10 reaches 5.85 mm into the barrel insert's 7 mm pocket. An M3×12 would bottom out in the
-  pocket before it clamped, so don't use one.
+- **Hinge screws:** an M3×10 reaches 5.85 mm into the barrel's 7 mm insert pocket, 5.25 mm of it
+  in the insert. An M3×12 would bottom out in the pocket before it clamped, so don't use one.
 
 ## Assembly
 
-1. Press the inserts into the four standoffs and the two barrel ends with a soldering iron. Stop
-   when each insert sits flush. The pockets are 7 mm deep, 1.3 mm longer than the insert, so
-   melted plastic has somewhere to go.
+1. Press the inserts into the four standoffs and the two barrel ends with a soldering iron.
+   - Each hole has a shallow Ø5.4 mm, 0.6 mm deep pocket around its mouth. Stop when the insert
+     sits flush with that pocket's floor, 0.6 mm below the face.
+   - The plastic the insert pushes up then stays in the pocket, below the face. Otherwise it
+     stands proud of the standoff tops and holds the board up, so the bezel doesn't close, or it
+     rubs on the end caps of the hinge.
+   - If a ridge still stands proud, shave it flat with a knife before assembling.
+   - The holes are 7 mm deep, 1.3 mm longer than the insert, so plastic pushed ahead of the insert
+     has somewhere to go at the bottom too.
    - Each standoff is Ø8 mm and joined to the two walls behind it, leaving at least 1.7 mm of
      plastic around the insert.
    - The barrel ends leave 2.7 mm around each insert.
@@ -94,7 +100,7 @@ Open `cyd-tilt-mount.3mf` in Bambu Studio. It holds only the parts, no printer o
   - The USB slot is open at the top.
 - **Hinge:** print it with the flange face down. It needs no supports.
   - The neck rises from the flange, and the barrel's outer half is a dome, so nothing overhangs.
-  - The barrel-end insert holes are Ø4, which prints cleanly lying sideways.
+  - The barrel-end insert holes are Ø4.2, which prints cleanly lying sideways.
   - The three flange pilot holes print standing up, so they come out round.
   - The flange face comes off the bed flat, so it seats flat against the case back.
 - **Base:** print it flat with the taped face down. It needs no supports. The bed side comes out
@@ -128,7 +134,8 @@ Open `cyd-tilt-mount.3mf` in Bambu Studio. It holds only the parts, no printer o
 | `cbD`, `cbH` | 6.2, 3.2 mm | screw-head pocket diameter and depth, for M3 socket heads (Ø5.5 × 3 mm) |
 | `bpD` | 7.2 mm | bezel post diameter around each screw: `cbD` plus 1 mm, for a 0.5 mm wall round the pocket |
 | `usbY`, `usbW`, `usbH` | 0, 36, 5 mm | USB slot position, width and depth |
-| `insDia`, `insD` | 4.0, 7 mm | heat-set insert hole diameter and depth. Depth is insert length plus about 1 mm. If inserts go in too hard, try 4.2 mm |
+| `insDia`, `insD` | 4.2, 7 mm | heat-set insert hole diameter and depth. Depth is insert length plus about 1 mm. If inserts go in too hard, try 4.3 mm; if they spin, 4.1 mm |
+| `relD`, `relH` | 5.4, 0.6 mm | relief pocket at each insert hole's mouth, `insDia` plus 1.2 mm wide. It holds the plastic the insert pushes up below the face |
 | `soD` | 8 mm | standoff diameter around the insert |
 | `tapDia` | 2.5 mm | pilot hole for the hinge mounting screws. If they are too hard to drive, try 2.6 mm; if the thread strips, 2.4 mm |
 | `flW`, `flT` | 20, 2 mm | hinge flange width and thickness |
